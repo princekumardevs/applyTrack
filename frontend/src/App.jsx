@@ -1,0 +1,59 @@
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import Navbar from './components/common/Navbar';
+import PrivateRoute from './components/common/PrivateRoute';
+import Login from './pages/Login';
+import Register from './pages/Register';
+import CandidateDashboard from './pages/CandidateDashboard';
+import RecruiterDashboard from './pages/RecruiterDashboard';
+import MyApplications from './components/candidate/MyApplications';
+import JobList from './components/candidate/JobList';
+import CreateJob from './components/recruiter/CreateJob';
+import MyJobs from './components/recruiter/MyJobs';
+import Applicants from './components/recruiter/Applicants';
+import './App.css';
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <Navbar />
+        <main className="container">
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<JobList />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+
+            {/* Candidate Routes */}
+            <Route path="/candidate/dashboard" element={
+              <PrivateRoute role="candidate"><CandidateDashboard /></PrivateRoute>
+            } />
+            <Route path="/candidate/applications" element={
+              <PrivateRoute role="candidate"><MyApplications /></PrivateRoute>
+            } />
+
+            {/* Recruiter Routes */}
+            <Route path="/recruiter/dashboard" element={
+              <PrivateRoute role="recruiter"><RecruiterDashboard /></PrivateRoute>
+            } />
+            <Route path="/recruiter/jobs" element={
+              <PrivateRoute role="recruiter"><MyJobs /></PrivateRoute>
+            } />
+            <Route path="/recruiter/create-job" element={
+              <PrivateRoute role="recruiter"><CreateJob /></PrivateRoute>
+            } />
+            <Route path="/recruiter/applicants/:jobId" element={
+              <PrivateRoute role="recruiter"><Applicants /></PrivateRoute>
+            } />
+
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </main>
+      </Router>
+    </AuthProvider>
+  );
+}
+
+export default App;
