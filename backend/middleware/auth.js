@@ -1,5 +1,6 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.model.js";
+import ApiError from "../utils/ApiError.js";
 
 const auth = async (req, res, next) => {
   try {
@@ -7,7 +8,7 @@ const auth = async (req, res, next) => {
     const token = req.header('Authorization')?.replace('Bearer ', '');
 
     if (!token) {
-      return res.status(401).json({ message: 'No token, authorization denied' });
+      throw ApiError.unauthorized('No token, authorization denied', 'NO_TOKEN');
     }
 
     // Verify token
@@ -16,16 +17,22 @@ const auth = async (req, res, next) => {
     // Attach user to request
     const user = await User.findById(decoded.id).select('-password');
     if (!user) {
-      return res.status(401).json({ message: 'User not found' });
+      throw ApiError.unauthorized('User not found', 'USER_NOT_FOUND');
     }
 
     req.user = user;
     next();
   } catch (error) {
-    if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({ message: 'Token has expired' });
+    if (error.isOperational) {
+      return next(error);
     }
-    res.status(401).json({ message: 'Token is not valid' });
+    if (error.name === 'TokenExpiredError') {
+      return next(ApiError.unauthorized('Token has expired', 'TOKEN_EXPIRED'));
+    }
+    if (error.name === 'JsonWebTokenError') {
+      return next(ApiError.unauthorized('Token is not valid', 'INVALID_TOKEN'));
+    }
+    next(error);
   }
 };
 

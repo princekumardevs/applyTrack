@@ -18,14 +18,14 @@ const Applicants = () => {
   const fetchJobDetails = async () => {
     try {
       const res = await api.get(`/jobs/${jobId}`);
-      setJobTitle(res.data.title);
+      setJobTitle(res.data.job.title);
     } catch { /* skip */ }
   };
 
   const fetchApplicants = async () => {
     try {
       const res = await api.get(`/applications/job/${jobId}`);
-      setApplicants(res.data);
+      setApplicants(res.data.applications);
     } catch (error) {
       console.error('Failed to fetch applicants');
     } finally {
@@ -40,7 +40,7 @@ const Applicants = () => {
         prev.map(app => app._id === applicationId ? { ...app, status } : app)
       );
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to update status');
+      alert(error.response?.data?.error?.message || 'Failed to update status');
     }
   };
 

@@ -35,7 +35,7 @@ const Register = () => {
       const data = await register(formData);
       navigate(data.user.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed');
+      setError(err.response?.data?.error?.message || 'Registration failed');
     } finally {
       setLoading(false);
     }

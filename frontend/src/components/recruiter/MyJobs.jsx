@@ -14,7 +14,7 @@ const MyJobs = () => {
   const fetchMyJobs = async () => {
     try {
       const res = await api.get('/jobs/my');
-      setJobs(res.data);
+      setJobs(res.data.jobs);
     } catch (error) {
       console.error('Failed to fetch jobs');
     } finally {
@@ -28,7 +28,7 @@ const MyJobs = () => {
       await api.delete(`/jobs/${id}`);
       setJobs(prev => prev.filter(job => job._id !== id));
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to delete job');
+      alert(error.response?.data?.error?.message || 'Failed to delete job');
     }
   };
 

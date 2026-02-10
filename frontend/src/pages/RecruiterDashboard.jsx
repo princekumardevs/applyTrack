@@ -17,15 +17,16 @@ const RecruiterDashboard = () => {
   const fetchDashboardData = async () => {
     try {
       const res = await api.get('/jobs/my');
-      setJobs(res.data);
-      setStats({ totalJobs: res.data.length, totalApplicants: 0 });
+      const myJobs = res.data.jobs;
+      setJobs(myJobs);
+      setStats({ totalJobs: myJobs.length, totalApplicants: 0 });
 
       // Fetch applicant counts for each job
       let totalApplicants = 0;
-      for (const job of res.data) {
+      for (const job of myJobs) {
         try {
           const appRes = await api.get(`/applications/job/${job._id}`);
-          totalApplicants += appRes.data.length;
+          totalApplicants += appRes.data.applications.length;
         } catch { /* skip */ }
       }
       setStats(prev => ({ ...prev, totalApplicants }));

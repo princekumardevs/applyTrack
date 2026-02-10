@@ -1,12 +1,13 @@
 import Job from "../models/Job.model.js";
+import ApiError from "../utils/ApiError.js";
 
 // Create a new job (Recruiter only)
-export const createJob = async (req, res) => {
+export const createJob = async (req, res, next) => {
   try {
     const { title, description, location, skills } = req.body;
 
     if (!title || !description || !location) {
-      return res.status(400).json({ message: 'Title, description, and location are required' });
+      throw ApiError.badRequest('Title, description, and location are required', 'MISSING_FIELDS');
     }
 
     const job = await Job.create({
@@ -17,14 +18,14 @@ export const createJob = async (req, res) => {
       recruiter: req.user._id
     });
 
-    res.status(201).json(job);
+    res.status(201).json({ success: true, job });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Get all jobs (Public/Candidate)
-export const getAllJobs = async (req, res) => {
+export const getAllJobs = async (req, res, next) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
@@ -48,56 +49,57 @@ export const getAllJobs = async (req, res) => {
     const total = await Job.countDocuments(filter);
 
     res.json({
+      success: true,
       jobs,
       currentPage: page,
       totalPages: Math.ceil(total / limit),
       totalJobs: total
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Get recruiter's own jobs (Recruiter only)
-export const getMyJobs = async (req, res) => {
+export const getMyJobs = async (req, res, next) => {
   try {
     const jobs = await Job.find({ recruiter: req.user._id })
       .sort({ createdAt: -1 });
 
-    res.json(jobs);
+    res.json({ success: true, jobs });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Get single job by ID
-export const getJobById = async (req, res) => {
+export const getJobById = async (req, res, next) => {
   try {
     const job = await Job.findById(req.params.id)
       .populate('recruiter', 'name email');
 
     if (!job) {
-      return res.status(404).json({ message: 'Job not found' });
+      throw ApiError.notFound('Job not found', 'JOB_NOT_FOUND');
     }
 
-    res.json(job);
+    res.json({ success: true, job });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Update a job (Recruiter only, must own the job)
-export const updateJob = async (req, res) => {
+export const updateJob = async (req, res, next) => {
   try {
     const job = await Job.findById(req.params.id);
 
     if (!job) {
-      return res.status(404).json({ message: 'Job not found' });
+      throw ApiError.notFound('Job not found', 'JOB_NOT_FOUND');
     }
 
     // Verify recruiter owns the job
     if (job.recruiter.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized to update this job' });
+      throw ApiError.forbidden('Not authorized to update this job', 'NOT_JOB_OWNER');
     }
 
     const { title, description, location, skills } = req.body;
@@ -107,29 +109,29 @@ export const updateJob = async (req, res) => {
     if (skills) job.skills = skills;
 
     const updatedJob = await job.save();
-    res.json(updatedJob);
+    res.json({ success: true, job: updatedJob });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Delete a job (Recruiter only, must own the job)
-export const deleteJob = async (req, res) => {
+export const deleteJob = async (req, res, next) => {
   try {
     const job = await Job.findById(req.params.id);
 
     if (!job) {
-      return res.status(404).json({ message: 'Job not found' });
+      throw ApiError.notFound('Job not found', 'JOB_NOT_FOUND');
     }
 
     // Verify recruiter owns the job
     if (job.recruiter.toString() !== req.user._id.toString()) {
-      return res.status(403).json({ message: 'Not authorized to delete this job' });
+      throw ApiError.forbidden('Not authorized to delete this job', 'NOT_JOB_OWNER');
     }
 
     await job.deleteOne();
-    res.json({ message: 'Job deleted successfully' });
+    res.json({ success: true, message: 'Job deleted successfully' });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };

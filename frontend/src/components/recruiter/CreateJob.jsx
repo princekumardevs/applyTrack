@@ -34,7 +34,7 @@ const CreateJob = () => {
       await api.post('/jobs', payload);
       navigate('/recruiter/jobs');
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create job');
+      setError(err.response?.data?.error?.message || 'Failed to create job');
     } finally {
       setLoading(false);
     }

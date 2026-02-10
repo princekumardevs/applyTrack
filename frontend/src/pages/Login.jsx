@@ -27,7 +27,7 @@ const Login = () => {
       const data = await login(formData);
       navigate(data.user.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard');
     } catch (err) {
-      setError(err.response?.data?.message || 'Login failed');
+      setError(err.response?.data?.error?.message || 'Login failed');
     } finally {
       setLoading(false);
     }

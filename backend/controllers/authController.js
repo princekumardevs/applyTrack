@@ -1,23 +1,24 @@
 import User from "../models/User.model.js";
+import ApiError from "../utils/ApiError.js";
 
 // Register
-export const register = async (req, res) => {
+export const register = async (req, res, next) => {
   try {
     const { name, email, password, role } = req.body;
 
     // Validate input
     if (!name || !email || !password) {
-      return res.status(400).json({ message: 'Please provide name, email and password' });
+      throw ApiError.badRequest('Please provide name, email and password', 'MISSING_FIELDS');
     }
 
     if (password.length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters' });
+      throw ApiError.badRequest('Password must be at least 8 characters', 'WEAK_PASSWORD');
     }
 
     // Check if user already exists
     const existingUser = await User.findOne({ email });
     if (existingUser) {
-      return res.status(400).json({ message: 'User already exists with this email' });
+      throw ApiError.conflict('User already exists with this email', 'EMAIL_EXISTS');
     }
 
     // Create user (password hashing handled by pre-save hook)
@@ -27,6 +28,7 @@ export const register = async (req, res) => {
     const token = user.generateJWT();
 
     res.status(201).json({
+      success: true,
       user: {
         id: user._id,
         name: user.name,
@@ -36,36 +38,37 @@ export const register = async (req, res) => {
       token
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Login
-export const login = async (req, res) => {
+export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
 
     // Validate input
     if (!email || !password) {
-      return res.status(400).json({ message: 'Please provide email and password' });
+      throw ApiError.badRequest('Please provide email and password', 'MISSING_FIELDS');
     }
 
     // Find user by email
     const user = await User.findOne({ email });
     if (!user) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+      throw ApiError.unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
     }
 
     // Compare passwords
     const isMatch = await user.isValidPassword(password);
     if (!isMatch) {
-      return res.status(401).json({ message: 'Invalid credentials' });
+      throw ApiError.unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
     }
 
     // Generate JWT
     const token = user.generateJWT();
 
     res.json({
+      success: true,
       user: {
         id: user._id,
         name: user.name,
@@ -75,22 +78,23 @@ export const login = async (req, res) => {
       token
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };
 
 // Get current user
-export const getMe = async (req, res) => {
+export const getMe = async (req, res, next) => {
   try {
     const user = req.user;
 
     res.json({
+      success: true,
       id: user._id,
       name: user.name,
       email: user.email,
       role: user.role
     });
   } catch (error) {
-    res.status(500).json({ message: 'Server error', error: error.message });
+    next(error);
   }
 };

@@ -28,7 +28,7 @@ const JobList = ({ limit }) => {
   const fetchMyApplications = async () => {
     try {
       const res = await api.get('/applications/me');
-      setAppliedJobs(res.data.map(app => app.job?._id));
+      setAppliedJobs(res.data.applications.map(app => app.job?._id));
     } catch {
       // User may not be logged in
     }
@@ -39,7 +39,7 @@ const JobList = ({ limit }) => {
       await api.post(`/applications/${jobId}`);
       setAppliedJobs(prev => [...prev, jobId]);
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to apply');
+      alert(error.response?.data?.error?.message || 'Failed to apply');
     }
   };
 

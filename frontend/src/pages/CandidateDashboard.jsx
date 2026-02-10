@@ -18,7 +18,7 @@ const CandidateDashboard = () => {
   const fetchDashboardData = async () => {
     try {
       const res = await api.get('/applications/me');
-      const apps = res.data;
+      const apps = res.data.applications;
       setRecentApplications(apps.slice(0, 5));
       setStats({
         total: apps.length,

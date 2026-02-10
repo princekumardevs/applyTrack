@@ -14,7 +14,7 @@ const MyApplications = () => {
   const fetchApplications = async () => {
     try {
       const res = await api.get('/applications/me');
-      setApplications(res.data);
+      setApplications(res.data.applications);
     } catch (error) {
       console.error('Failed to fetch applications');
     } finally {
@@ -28,7 +28,7 @@ const MyApplications = () => {
       await api.delete(`/applications/${id}`);
       setApplications(prev => prev.filter(app => app._id !== id));
     } catch (error) {
-      alert(error.response?.data?.message || 'Failed to withdraw');
+      alert(error.response?.data?.error?.message || 'Failed to withdraw');
     }
   };
 

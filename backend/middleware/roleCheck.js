@@ -1,11 +1,13 @@
+import ApiError from "../utils/ApiError.js";
+
 const roleCheck = (...roles) => {
   return (req, res, next) => {
     if (!req.user) {
-      return res.status(401).json({ message: 'Authentication required' });
+      return next(ApiError.unauthorized('Authentication required', 'UNAUTHORIZED'));
     }
 
     if (!roles.includes(req.user.role)) {
-      return res.status(403).json({ message: 'Access denied: insufficient permissions' });
+      return next(ApiError.forbidden('Access denied: insufficient permissions', 'INSUFFICIENT_PERMISSIONS'));
     }
 
     next();
