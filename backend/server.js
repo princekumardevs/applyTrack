@@ -2,9 +2,11 @@ import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
 import helmet from "helmet";
-import mongoSanitize from "express-mongo-sanitize";
+import mongoSanitize from "./middleware/mongoSanitize.js";
 import hpp from "hpp";
+import pinoHttp from "pino-http";
 import connectDB from "./config/db.js";
+import logger from "./config/logger.js";
 import authRoutes from "./routes/auth.route.js";
 import jobRoutes from "./routes/jobs.route.js";
 import applicationRoutes from "./routes/applications.route.js";
@@ -25,6 +27,27 @@ connectDB();
 // Generate unique request ID for every request
 app.use(requestId);
 
+// Structured HTTP request logging
+app.use(pinoHttp({
+  logger,
+  genReqId: (req) => req.requestId,
+  customLogLevel: (req, res, err) => {
+    if (res.statusCode >= 500 || err) return 'error';
+    if (res.statusCode >= 400) return 'warn';
+    return 'info';
+  },
+  customSuccessMessage: (req, res) => {
+    return `${req.method} ${req.url} ${res.statusCode}`;
+  },
+  customErrorMessage: (req, res, err) => {
+    return `${req.method} ${req.url} ${res.statusCode} - ${err.message}`;
+  },
+  // Don't log health check requests to reduce noise
+  autoLogging: {
+    ignore: (req) => req.url === '/api/health',
+  },
+}));
+
 // Set security-related HTTP headers
 app.use(helmet());
 
@@ -38,8 +61,8 @@ app.use(cors({
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
-// Sanitize data against NoSQL injection
-app.use(mongoSanitize());
+// Sanitize data against NoSQL injection (Express 5 compatible)
+app.use(mongoSanitize);
 
 // Prevent HTTP parameter pollution
 app.use(hpp());
@@ -76,5 +99,5 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  logger.info(`Server running on port ${PORT}`);
 });

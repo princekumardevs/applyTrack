@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import ApiError from '../utils/ApiError.js';
+import logger from '../config/logger.js';
 
 /**
  * Global error handler middleware.
@@ -59,14 +60,22 @@ const errorHandler = (err, req, res, next) => {
     message = 'Token has expired';
   }
 
-  // Log error (will be replaced with Pino in Phase 1.6)
+  // Log error
   if (statusCode >= 500) {
-    console.error(`[${requestId}] INTERNAL ERROR:`, {
-      message: err.message,
-      stack: err.stack,
+    logger.error({
+      err,
+      requestId,
       url: req.originalUrl,
       method: req.method,
-    });
+    }, 'Internal server error');
+  } else if (statusCode >= 400) {
+    logger.warn({
+      requestId,
+      url: req.originalUrl,
+      method: req.method,
+      statusCode,
+      errorCode,
+    }, message);
   }
 
   // Send structured response
