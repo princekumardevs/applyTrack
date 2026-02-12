@@ -16,7 +16,7 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: true,
+    // Not required — Google OAuth users won't have a password
     minlength: 8
   },
   role: {
@@ -24,6 +24,13 @@ const userSchema = new mongoose.Schema({
     enum: ['candidate', 'recruiter'],
     default: 'candidate'
   },
+  // Google OAuth
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true, // Allow multiple null values (non-Google users)
+  },
+  avatar: String,
   // Email verification
   emailVerified: {
     type: Boolean,

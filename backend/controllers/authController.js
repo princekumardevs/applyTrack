@@ -98,6 +98,14 @@ export const login = async (req, res, next) => {
       throw ApiError.unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
     }
 
+    // Google-only users don't have a password
+    if (!user.password) {
+      throw ApiError.badRequest(
+        'This account uses Google sign-in. Please use "Continue with Google" to log in.',
+        'GOOGLE_ONLY_ACCOUNT'
+      );
+    }
+
     // Compare passwords
     const isMatch = await user.isValidPassword(password);
     if (!isMatch) {
@@ -383,5 +391,28 @@ export const resetPassword = async (req, res, next) => {
     });
   } catch (error) {
     next(error);
+  }
+};
+
+// Google OAuth callback — issue tokens and redirect to frontend
+export const googleCallback = async (req, res, next) => {
+  try {
+    const user = req.user;
+    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+
+    if (!user) {
+      return res.redirect(`${frontendUrl}/login?error=google_auth_failed`);
+    }
+
+    // Issue refresh token cookie (the frontend will bootstrap from it)
+    await issueTokens(user, res);
+
+    // Redirect to frontend — AuthContext will call /auth/refresh to get the access token
+    const dashboardPath = user.role === 'recruiter' ? '/recruiter/dashboard' : '/candidate/dashboard';
+    res.redirect(`${frontendUrl}${dashboardPath}`);
+  } catch (error) {
+    const frontendUrl = process.env.CORS_ORIGIN || 'http://localhost:5173';
+    logger.error({ err: error }, 'Google OAuth callback error');
+    res.redirect(`${frontendUrl}/login?error=google_auth_failed`);
   }
 };

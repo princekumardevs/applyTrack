@@ -3,6 +3,7 @@ import dotenv from "dotenv";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import passport from "passport";
 import mongoSanitize from "./middleware/mongoSanitize.js";
 import hpp from "hpp";
 import pinoHttp from "pino-http";
@@ -14,6 +15,7 @@ import applicationRoutes from "./routes/applications.route.js";
 import errorHandler from "./middleware/errorHandler.js";
 import requestId from "./middleware/requestId.js";
 import { generalLimiter } from "./middleware/rateLimiter.js";
+import configurePassport from "./config/passport.js";
 
 dotenv.config();
 
@@ -22,6 +24,9 @@ const PORT = process.env.PORT || 5000;
 
 // Connect to MongoDB
 connectDB();
+
+// Configure Passport strategies (Google OAuth, etc.)
+configurePassport();
 
 // --- Security Middleware ---
 
@@ -64,6 +69,9 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 
 // Parse cookies (needed for refresh tokens)
 app.use(cookieParser());
+
+// Initialize Passport (no sessions — we use JWT + refresh tokens)
+app.use(passport.initialize());
 
 // Sanitize data against NoSQL injection (Express 5 compatible)
 app.use(mongoSanitize);
