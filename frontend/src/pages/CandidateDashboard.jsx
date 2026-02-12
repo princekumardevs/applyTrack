@@ -5,6 +5,23 @@ import api from '../utils/api';
 import JobList from '../components/candidate/JobList';
 import Loader from '../components/common/Loader';
 
+const STATUS_BADGE = {
+  applied: 'bg-blue-100 text-blue-700',
+  shortlisted: 'bg-amber-100 text-amber-700',
+  interview: 'bg-purple-100 text-purple-700',
+  hired: 'bg-green-100 text-green-700',
+  rejected: 'bg-red-100 text-red-700',
+};
+
+const STAT_CARDS = [
+  { key: 'total', label: 'Total Applications', color: 'from-primary-500 to-primary-600' },
+  { key: 'applied', label: 'Applied', color: 'from-blue-500 to-blue-600' },
+  { key: 'shortlisted', label: 'Shortlisted', color: 'from-amber-500 to-amber-600' },
+  { key: 'interview', label: 'Interview', color: 'from-purple-500 to-purple-600' },
+  { key: 'hired', label: 'Hired', color: 'from-green-500 to-green-600' },
+  { key: 'rejected', label: 'Rejected', color: 'from-red-500 to-red-600' },
+];
+
 const CandidateDashboard = () => {
   const { user } = useAuth();
   const [stats, setStats] = useState({ total: 0, applied: 0, shortlisted: 0, interview: 0, hired: 0, rejected: 0 });
@@ -38,51 +55,62 @@ const CandidateDashboard = () => {
   if (loading) return <Loader />;
 
   return (
-    <div className="dashboard">
-      <h1>Welcome, {user?.name}</h1>
+    <div className="space-y-8">
+      <h1 className="text-3xl font-bold text-slate-900">Welcome, {user?.name}</h1>
 
-      <div className="stats-grid">
-        <div className="stat-card"><h3>{stats.total}</h3><p>Total Applications</p></div>
-        <div className="stat-card"><h3>{stats.applied}</h3><p>Applied</p></div>
-        <div className="stat-card"><h3>{stats.shortlisted}</h3><p>Shortlisted</p></div>
-        <div className="stat-card"><h3>{stats.interview}</h3><p>Interview</p></div>
-        <div className="stat-card"><h3>{stats.hired}</h3><p>Hired</p></div>
-        <div className="stat-card"><h3>{stats.rejected}</h3><p>Rejected</p></div>
+      {/* Stats grid */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+        {STAT_CARDS.map(({ key, label, color }) => (
+          <div key={key} className="bg-white rounded-2xl shadow-md shadow-slate-200/50 border border-slate-100 p-5 text-center hover:shadow-lg transition-shadow">
+            <h3 className={`text-3xl font-extrabold bg-gradient-to-r ${color} bg-clip-text text-transparent`}>{stats[key]}</h3>
+            <p className="text-sm text-slate-500 mt-1">{label}</p>
+          </div>
+        ))}
       </div>
 
-      <section className="dashboard-section">
-        <div className="section-header">
-          <h2>Recent Applications</h2>
-          <Link to="/candidate/applications" className="btn btn-secondary">View All</Link>
+      {/* Recent Applications */}
+      <section className="bg-white rounded-2xl shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-5 border-b border-slate-100">
+          <h2 className="text-xl font-bold text-slate-900">Recent Applications</h2>
+          <Link to="/candidate/applications" className="px-4 py-2 text-sm font-semibold text-primary-600 bg-primary-50 rounded-xl hover:bg-primary-100 transition-colors">
+            View All
+          </Link>
         </div>
         {recentApplications.length === 0 ? (
-          <p className="empty-state">No applications yet. Start applying to jobs!</p>
+          <p className="text-slate-500 text-center py-10">No applications yet. Start applying to jobs!</p>
         ) : (
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>Job Title</th>
-                <th>Company</th>
-                <th>Status</th>
-                <th>Applied</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentApplications.map(app => (
-                <tr key={app._id}>
-                  <td>{app.job?.title}</td>
-                  <td>{app.job?.recruiter?.name}</td>
-                  <td><span className={`status-badge status-${app.status.toLowerCase()}`}>{app.status}</span></td>
-                  <td>{new Date(app.createdAt).toLocaleDateString()}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 text-left text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                  <th className="px-6 py-3">Job Title</th>
+                  <th className="px-6 py-3">Company</th>
+                  <th className="px-6 py-3">Status</th>
+                  <th className="px-6 py-3">Applied</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {recentApplications.map(app => (
+                  <tr key={app._id} className="hover:bg-slate-50/50 transition-colors">
+                    <td className="px-6 py-4 font-medium text-slate-900">{app.job?.title}</td>
+                    <td className="px-6 py-4 text-slate-600">{app.job?.recruiter?.name}</td>
+                    <td className="px-6 py-4">
+                      <span className={`inline-block px-2.5 py-1 rounded-lg text-xs font-semibold ${STATUS_BADGE[app.status.toLowerCase()] || 'bg-slate-100 text-slate-600'}`}>
+                        {app.status}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 text-slate-500">{new Date(app.createdAt).toLocaleDateString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 
-      <section className="dashboard-section">
-        <h2>Browse Jobs</h2>
+      {/* Browse Jobs */}
+      <section>
+        <h2 className="text-xl font-bold text-slate-900 mb-4">Browse Jobs</h2>
         <JobList limit={5} />
       </section>
     </div>

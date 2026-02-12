@@ -1,7 +1,7 @@
 const Loader = () => {
   return (
-    <div className="loader-container">
-      <div className="loader"></div>
+    <div className="flex items-center justify-center min-h-[300px]">
+      <div className="w-10 h-10 border-4 border-slate-200 border-t-primary-500 rounded-full animate-spin" />
     </div>
   );
 };

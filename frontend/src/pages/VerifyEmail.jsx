@@ -5,7 +5,7 @@ import Loader from '../components/common/Loader';
 
 const VerifyEmail = () => {
   const { token } = useParams();
-  const [status, setStatus] = useState('verifying'); // verifying | success | error
+  const [status, setStatus] = useState('verifying');
   const [message, setMessage] = useState('');
 
   useEffect(() => {
@@ -25,31 +25,35 @@ const VerifyEmail = () => {
 
   if (status === 'verifying') {
     return (
-      <div className="auth-container">
-        <div className="auth-card" style={{ textAlign: 'center' }}>
+      <div className="flex items-center justify-center min-h-[calc(100vh-4rem)]">
+        <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-10 text-center max-w-md w-full">
           <Loader />
-          <p>Verifying your email...</p>
+          <p className="mt-4 text-slate-500">Verifying your email...</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="auth-container">
-      <div className="auth-card" style={{ textAlign: 'center' }}>
+    <div className="flex items-center justify-center min-h-[calc(100vh-4rem)] px-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-10 text-center max-w-md w-full">
         {status === 'success' ? (
           <>
-            <div style={{ fontSize: '48px', marginBottom: '16px' }}>&#10003;</div>
-            <h2>Email Verified!</h2>
-            <p style={{ color: '#4b5563', marginBottom: '24px' }}>{message}</p>
-            <Link to="/login" className="btn btn-primary">Go to Login</Link>
+            <div className="w-16 h-16 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">&#10003;</div>
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">Email Verified!</h2>
+            <p className="text-slate-500 mb-6">{message}</p>
+            <Link to="/login" className="inline-block px-6 py-2.5 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-semibold rounded-xl shadow-lg shadow-primary-500/25 hover:-translate-y-0.5 transition-all">
+              Go to Login
+            </Link>
           </>
         ) : (
           <>
-            <div style={{ fontSize: '48px', marginBottom: '16px', color: '#ef4444' }}>&#10007;</div>
-            <h2>Verification Failed</h2>
-            <p style={{ color: '#4b5563', marginBottom: '24px' }}>{message}</p>
-            <Link to="/login" className="btn btn-secondary">Go to Login</Link>
+            <div className="w-16 h-16 bg-red-100 text-red-500 rounded-full flex items-center justify-center text-3xl mx-auto mb-4">&#10007;</div>
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">Verification Failed</h2>
+            <p className="text-slate-500 mb-6">{message}</p>
+            <Link to="/login" className="inline-block px-6 py-2.5 bg-slate-800 text-white font-semibold rounded-xl hover:bg-slate-700 transition-colors">
+              Go to Login
+            </Link>
           </>
         )}
       </div>
