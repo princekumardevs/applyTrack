@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import User from "../models/User.model.js";
 import ApiError from "../utils/ApiError.js";
-import { sendVerificationEmail } from "../services/emailService.js";
+import { sendVerificationEmail, sendPasswordResetEmail } from "../services/emailService.js";
 import logger from "../config/logger.js";
 
 // Register
@@ -183,6 +183,93 @@ export const resendVerificationEmail = async (req, res, next) => {
     res.json({
       success: true,
       message: 'If an account with that email exists, a verification email has been sent.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Forgot password — send reset email
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      throw ApiError.badRequest('Please provide your email address', 'MISSING_FIELDS');
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      // Don't reveal whether email exists — always return success
+      return res.json({
+        success: true,
+        message: 'If an account with that email exists, a password reset link has been sent.',
+      });
+    }
+
+    const resetToken = user.generatePasswordResetToken();
+    await user.save({ validateBeforeSave: false });
+
+    try {
+      await sendPasswordResetEmail(user, resetToken);
+    } catch (emailError) {
+      // Clear token if email fails
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save({ validateBeforeSave: false });
+      logger.error({ err: emailError }, 'Failed to send password reset email');
+      throw ApiError.internal('Failed to send password reset email. Please try again later.', 'EMAIL_SEND_FAILED');
+    }
+
+    res.json({
+      success: true,
+      message: 'If an account with that email exists, a password reset link has been sent.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Reset password — validate token and update password
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!password) {
+      throw ApiError.badRequest('Please provide a new password', 'MISSING_FIELDS');
+    }
+
+    if (password.length < 8) {
+      throw ApiError.badRequest('Password must be at least 8 characters', 'WEAK_PASSWORD');
+    }
+
+    // Hash the token to compare with stored hash
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      throw ApiError.badRequest('Invalid or expired reset token', 'INVALID_TOKEN');
+    }
+
+    // Update password and clear reset fields
+    user.password = password;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    logger.info({ userId: user._id }, 'Password reset successfully');
+
+    res.json({
+      success: true,
+      message: 'Password reset successful. You can now log in with your new password.',
     });
   } catch (error) {
     next(error);
