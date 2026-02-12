@@ -1,8 +1,33 @@
 import crypto from "crypto";
 import User from "../models/User.model.js";
+import RefreshToken from "../models/RefreshToken.model.js";
 import ApiError from "../utils/ApiError.js";
 import { sendVerificationEmail, sendPasswordResetEmail } from "../services/emailService.js";
 import logger from "../config/logger.js";
+
+// --- Cookie config ---
+const REFRESH_COOKIE_NAME = 'refreshToken';
+
+const getCookieOptions = () => ({
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'strict' : 'lax',
+  path: '/api/auth',
+  maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+});
+
+/**
+ * Helper: issue access token + refresh token cookie.
+ * Returns the access token string for the JSON response body.
+ */
+const issueTokens = async (user, res, existingFamily) => {
+  const accessToken = user.generateAccessToken();
+  const { rawToken } = await RefreshToken.createToken(user._id, existingFamily);
+
+  res.cookie(REFRESH_COOKIE_NAME, rawToken, getCookieOptions());
+
+  return accessToken;
+};
 
 // Register
 export const register = async (req, res, next) => {
@@ -37,8 +62,8 @@ export const register = async (req, res, next) => {
       logger.error({ err: emailError }, 'Failed to send verification email, user created anyway');
     }
 
-    // Generate JWT
-    const token = user.generateJWT();
+    // Issue access + refresh tokens
+    const accessToken = await issueTokens(user, res);
 
     res.status(201).json({
       success: true,
@@ -49,7 +74,7 @@ export const register = async (req, res, next) => {
         role: user.role,
         emailVerified: user.emailVerified,
       },
-      token,
+      token: accessToken,
       message: 'Registration successful. Please check your email to verify your account.',
     });
   } catch (error) {
@@ -79,8 +104,8 @@ export const login = async (req, res, next) => {
       throw ApiError.unauthorized('Invalid credentials', 'INVALID_CREDENTIALS');
     }
 
-    // Generate JWT
-    const token = user.generateJWT();
+    // Issue access + refresh tokens
+    const accessToken = await issueTokens(user, res);
 
     res.json({
       success: true,
@@ -91,8 +116,90 @@ export const login = async (req, res, next) => {
         role: user.role,
         emailVerified: user.emailVerified,
       },
-      token
+      token: accessToken,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Refresh access token
+export const refresh = async (req, res, next) => {
+  try {
+    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
+
+    if (!rawToken) {
+      throw ApiError.unauthorized('No refresh token provided', 'NO_REFRESH_TOKEN');
+    }
+
+    // Look up the token
+    const tokenDoc = await RefreshToken.findByToken(rawToken);
+
+    if (!tokenDoc) {
+      // Token not found or expired — clear cookie
+      res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+      throw ApiError.unauthorized('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+    }
+
+    // Reuse detection: if the token was already revoked, someone replayed it
+    if (tokenDoc.isRevoked) {
+      logger.warn(
+        { userId: tokenDoc.user, family: tokenDoc.family },
+        'Refresh token reuse detected — revoking entire family'
+      );
+      // Revoke the entire family
+      await RefreshToken.revokeFamily(tokenDoc.family);
+      res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+      throw ApiError.unauthorized('Suspicious activity detected. Please log in again.', 'TOKEN_REUSE_DETECTED');
+    }
+
+    // Revoke the current token (it's been used, rotate it)
+    tokenDoc.isRevoked = true;
+    await tokenDoc.save();
+
+    // Fetch the user
+    const user = await User.findById(tokenDoc.user).select('-password');
+    if (!user) {
+      await RefreshToken.revokeFamily(tokenDoc.family);
+      res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+      throw ApiError.unauthorized('User not found', 'USER_NOT_FOUND');
+    }
+
+    // Issue new access + refresh tokens in the same family
+    const accessToken = await issueTokens(user, res, tokenDoc.family);
+
+    res.json({
+      success: true,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        emailVerified: user.emailVerified,
+      },
+      token: accessToken,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Logout — clear cookie and revoke token family
+export const logout = async (req, res, next) => {
+  try {
+    const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
+
+    if (rawToken) {
+      const tokenDoc = await RefreshToken.findByToken(rawToken);
+      if (tokenDoc) {
+        // Revoke the whole family so no rotated tokens can be reused
+        await RefreshToken.revokeFamily(tokenDoc.family);
+      }
+    }
+
+    res.clearCookie(REFRESH_COOKIE_NAME, getCookieOptions());
+
+    res.json({ success: true, message: 'Logged out successfully' });
   } catch (error) {
     next(error);
   }
@@ -264,6 +371,9 @@ export const resetPassword = async (req, res, next) => {
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
     await user.save();
+
+    // Invalidate all existing refresh tokens for this user
+    await RefreshToken.revokeAllForUser(user._id);
 
     logger.info({ userId: user._id }, 'Password reset successfully');
 

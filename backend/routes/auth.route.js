@@ -2,7 +2,8 @@ import express from "express";
 import {
   register, login, getMe,
   verifyEmail, resendVerificationEmail,
-  forgotPassword, resetPassword
+  forgotPassword, resetPassword,
+  refresh, logout
 } from "../controllers/authController.js";
 import auth from "../middleware/auth.js";
 import { authLimiter, registrationLimiter, passwordResetLimiter } from "../middleware/rateLimiter.js";
@@ -14,6 +15,12 @@ router.post('/register', registrationLimiter, register);
 
 // POST /api/auth/login
 router.post('/login', authLimiter, login);
+
+// POST /api/auth/refresh — rotate refresh token and issue new access token
+router.post('/refresh', refresh);
+
+// POST /api/auth/logout — clear refresh cookie, revoke token family
+router.post('/logout', logout);
 
 // GET /api/auth/me (protected)
 router.get('/me', auth, getMe);

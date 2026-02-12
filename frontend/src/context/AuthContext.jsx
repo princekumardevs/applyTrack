@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import api from '../utils/api';
+import { setAccessToken, clearAccessToken } from '../utils/api';
 
 const AuthContext = createContext();
 
@@ -7,27 +8,24 @@ export const useAuth = () => useContext(AuthContext);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [token, setToken] = useState(localStorage.getItem('token'));
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Auto-load user on app start
+  // On app start, try to refresh the session using the HTTP-only cookie.
+  // If the cookie is valid, we get back an access token + user data.
   useEffect(() => {
-    if (token) {
-      loadUser();
-    } else {
-      setLoading(false);
-    }
+    bootstrapAuth();
   }, []);
 
-  const loadUser = async () => {
+  const bootstrapAuth = async () => {
     try {
-      const res = await api.get('/auth/me');
-      setUser(res.data);
+      const res = await api.post('/auth/refresh');
+      setAccessToken(res.data.token);
+      setUser(res.data.user);
       setIsAuthenticated(true);
-    } catch (error) {
-      localStorage.removeItem('token');
-      setToken(null);
+    } catch {
+      // No valid refresh token — user is not logged in
+      clearAccessToken();
       setUser(null);
       setIsAuthenticated(false);
     } finally {
@@ -37,8 +35,7 @@ export const AuthProvider = ({ children }) => {
 
   const register = async (formData) => {
     const res = await api.post('/auth/register', formData);
-    localStorage.setItem('token', res.data.token);
-    setToken(res.data.token);
+    setAccessToken(res.data.token);
     setUser(res.data.user);
     setIsAuthenticated(true);
     return res.data;
@@ -46,23 +43,38 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (formData) => {
     const res = await api.post('/auth/login', formData);
-    localStorage.setItem('token', res.data.token);
-    setToken(res.data.token);
+    setAccessToken(res.data.token);
     setUser(res.data.user);
     setIsAuthenticated(true);
     return res.data;
   };
 
-  const logout = () => {
-    localStorage.removeItem('token');
-    setToken(null);
+  const logout = async () => {
+    try {
+      await api.post('/auth/logout');
+    } catch {
+      // Even if the server call fails, clear local state
+    }
+    clearAccessToken();
     setUser(null);
     setIsAuthenticated(false);
   };
 
+  const loadUser = async () => {
+    try {
+      const res = await api.get('/auth/me');
+      setUser(res.data);
+      setIsAuthenticated(true);
+    } catch {
+      clearAccessToken();
+      setUser(null);
+      setIsAuthenticated(false);
+    }
+  };
+
   return (
     <AuthContext.Provider value={{
-      user, token, isAuthenticated, loading,
+      user, isAuthenticated, loading,
       register, login, logout, loadUser
     }}>
       {children}

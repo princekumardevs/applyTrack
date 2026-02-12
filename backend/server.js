@@ -2,6 +2,7 @@ import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
 import helmet from "helmet";
+import cookieParser from "cookie-parser";
 import mongoSanitize from "./middleware/mongoSanitize.js";
 import hpp from "hpp";
 import pinoHttp from "pino-http";
@@ -60,6 +61,9 @@ app.use(cors({
 // Body parsing with size limits
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
+
+// Parse cookies (needed for refresh tokens)
+app.use(cookieParser());
 
 // Sanitize data against NoSQL injection (Express 5 compatible)
 app.use(mongoSanitize);

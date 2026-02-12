@@ -54,11 +54,11 @@ userSchema.methods.isValidPassword = async function(password) {
   }
 };
 
-userSchema.methods.generateJWT = function() {
+userSchema.methods.generateAccessToken = function() {
   return jwt.sign(
     { id: this._id, role: this.role },
     process.env.JWT_SECRET,
-    { expiresIn: '7d' }
+    { expiresIn: '15m' }
   );
 };
 
