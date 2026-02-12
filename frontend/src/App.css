@@ -57,6 +57,17 @@
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* Email verification banner */
+.email-verification-banner {
+  background: #fef3c7;
+  color: #92400e;
+  text-align: center;
+  padding: 0.6rem 1rem;
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-bottom: 1px solid #fcd34d;
+}
+
 .btn-logout {
   color: #94a3b8;
   border: 1px solid #334155;

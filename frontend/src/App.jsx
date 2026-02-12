@@ -4,6 +4,7 @@ import Navbar from './components/common/Navbar';
 import PrivateRoute from './components/common/PrivateRoute';
 import Login from './pages/Login';
 import Register from './pages/Register';
+import VerifyEmail from './pages/VerifyEmail';
 import CandidateDashboard from './pages/CandidateDashboard';
 import RecruiterDashboard from './pages/RecruiterDashboard';
 import MyApplications from './components/candidate/MyApplications';
@@ -24,6 +25,7 @@ function App() {
             <Route path="/" element={<JobList />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
+            <Route path="/verify-email/:token" element={<VerifyEmail />} />
 
             {/* Candidate Routes */}
             <Route path="/candidate/dashboard" element={

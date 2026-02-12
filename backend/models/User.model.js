@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 
 const userSchema = new mongoose.Schema({
   name: {
@@ -22,7 +23,17 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['candidate', 'recruiter'],
     default: 'candidate'
-  }
+  },
+  // Email verification
+  emailVerified: {
+    type: Boolean,
+    default: false
+  },
+  emailVerificationToken: String,
+  emailVerificationExpires: Date,
+  // Password reset
+  passwordResetToken: String,
+  passwordResetExpires: Date,
 }, { timestamps: true });
 
 userSchema.pre('save', async function() {
@@ -49,6 +60,34 @@ userSchema.methods.generateJWT = function() {
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
   );
+};
+
+/**
+ * Generate a hashed email verification token.
+ * Stores the hash in the DB, returns the raw token for the email link.
+ */
+userSchema.methods.generateEmailVerificationToken = function() {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  this.emailVerificationToken = crypto
+    .createHash('sha256')
+    .update(rawToken)
+    .digest('hex');
+  this.emailVerificationExpires = Date.now() + 24 * 60 * 60 * 1000; // 24 hours
+  return rawToken;
+};
+
+/**
+ * Generate a hashed password reset token.
+ * Stores the hash in the DB, returns the raw token for the email link.
+ */
+userSchema.methods.generatePasswordResetToken = function() {
+  const rawToken = crypto.randomBytes(32).toString('hex');
+  this.passwordResetToken = crypto
+    .createHash('sha256')
+    .update(rawToken)
+    .digest('hex');
+  this.passwordResetExpires = Date.now() + 60 * 60 * 1000; // 1 hour
+  return rawToken;
 };
 
 const User = mongoose.model('User', userSchema);

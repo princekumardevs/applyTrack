@@ -1,5 +1,8 @@
+import crypto from "crypto";
 import User from "../models/User.model.js";
 import ApiError from "../utils/ApiError.js";
+import { sendVerificationEmail } from "../services/emailService.js";
+import logger from "../config/logger.js";
 
 // Register
 export const register = async (req, res, next) => {
@@ -24,6 +27,16 @@ export const register = async (req, res, next) => {
     // Create user (password hashing handled by pre-save hook)
     const user = await User.create({ name, email, password, role });
 
+    // Generate verification token and send email
+    const verificationToken = user.generateEmailVerificationToken();
+    await user.save({ validateBeforeSave: false });
+
+    try {
+      await sendVerificationEmail(user, verificationToken);
+    } catch (emailError) {
+      logger.error({ err: emailError }, 'Failed to send verification email, user created anyway');
+    }
+
     // Generate JWT
     const token = user.generateJWT();
 
@@ -33,9 +46,11 @@ export const register = async (req, res, next) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        emailVerified: user.emailVerified,
       },
-      token
+      token,
+      message: 'Registration successful. Please check your email to verify your account.',
     });
   } catch (error) {
     next(error);
@@ -73,7 +88,8 @@ export const login = async (req, res, next) => {
         id: user._id,
         name: user.name,
         email: user.email,
-        role: user.role
+        role: user.role,
+        emailVerified: user.emailVerified,
       },
       token
     });
@@ -92,7 +108,81 @@ export const getMe = async (req, res, next) => {
       id: user._id,
       name: user.name,
       email: user.email,
-      role: user.role
+      role: user.role,
+      emailVerified: user.emailVerified,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Verify email
+export const verifyEmail = async (req, res, next) => {
+  try {
+    const { token } = req.params;
+
+    // Hash the token to compare with the stored hash
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(token)
+      .digest('hex');
+
+    const user = await User.findOne({
+      emailVerificationToken: hashedToken,
+      emailVerificationExpires: { $gt: Date.now() },
+    });
+
+    if (!user) {
+      throw ApiError.badRequest('Invalid or expired verification token', 'INVALID_TOKEN');
+    }
+
+    // Mark email as verified and clear token fields
+    user.emailVerified = true;
+    user.emailVerificationToken = undefined;
+    user.emailVerificationExpires = undefined;
+    await user.save({ validateBeforeSave: false });
+
+    logger.info({ userId: user._id }, 'Email verified successfully');
+
+    res.json({
+      success: true,
+      message: 'Email verified successfully. You can now log in.',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Resend verification email
+export const resendVerificationEmail = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+
+    if (!email) {
+      throw ApiError.badRequest('Please provide your email address', 'MISSING_FIELDS');
+    }
+
+    const user = await User.findOne({ email });
+    if (!user) {
+      // Don't reveal whether email exists
+      return res.json({
+        success: true,
+        message: 'If an account with that email exists, a verification email has been sent.',
+      });
+    }
+
+    if (user.emailVerified) {
+      throw ApiError.badRequest('Email is already verified', 'EMAIL_ALREADY_VERIFIED');
+    }
+
+    const verificationToken = user.generateEmailVerificationToken();
+    await user.save({ validateBeforeSave: false });
+
+    await sendVerificationEmail(user, verificationToken);
+
+    res.json({
+      success: true,
+      message: 'If an account with that email exists, a verification email has been sent.',
     });
   } catch (error) {
     next(error);
