@@ -12,6 +12,7 @@ import logger from "./config/logger.js";
 import authRoutes from "./routes/auth.route.js";
 import jobRoutes from "./routes/jobs.route.js";
 import applicationRoutes from "./routes/applications.route.js";
+import companyRoutes from "./routes/companies.route.js";
 import errorHandler from "./middleware/errorHandler.js";
 import requestId from "./middleware/requestId.js";
 import { generalLimiter } from "./middleware/rateLimiter.js";
@@ -86,6 +87,7 @@ app.use('/api', generalLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/jobs', jobRoutes);
 app.use('/api/applications', applicationRoutes);
+app.use('/api/companies', companyRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

@@ -30,6 +30,7 @@ const Navbar = () => {
           ) : (
             <>
               <Link to="/recruiter/dashboard" className="nav-link">Dashboard</Link>
+              <Link to="/recruiter/companies" className="nav-link">Companies</Link>
               <Link to="/recruiter/jobs" className="nav-link">My Jobs</Link>
               <Link to="/recruiter/create-job" className="nav-link">Post Job</Link>
               <button onClick={handleLogout} className="btn btn-logout">Logout</button>

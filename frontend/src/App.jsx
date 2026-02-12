@@ -15,6 +15,8 @@ import JobList from './components/candidate/JobList';
 import CreateJob from './components/recruiter/CreateJob';
 import MyJobs from './components/recruiter/MyJobs';
 import Applicants from './components/recruiter/Applicants';
+import MyCompanies from './components/recruiter/MyCompanies';
+import CompanyForm from './components/recruiter/CompanyForm';
 import './App.css';
 
 function App() {
@@ -52,6 +54,15 @@ function App() {
             } />
             <Route path="/recruiter/applicants/:jobId" element={
               <PrivateRoute role="recruiter"><Applicants /></PrivateRoute>
+            } />
+            <Route path="/recruiter/companies" element={
+              <PrivateRoute role="recruiter"><MyCompanies /></PrivateRoute>
+            } />
+            <Route path="/recruiter/create-company" element={
+              <PrivateRoute role="recruiter"><CompanyForm /></PrivateRoute>
+            } />
+            <Route path="/recruiter/edit-company/:id" element={
+              <PrivateRoute role="recruiter"><CompanyForm /></PrivateRoute>
             } />
 
             {/* Fallback */}
